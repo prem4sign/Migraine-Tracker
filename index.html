@@ -120,7 +120,7 @@
     </header>
     <div class="tracker-switch" role="group" aria-label="Choose tracker">
       <button class="tracker-option" type="button" data-tracker="migraine" aria-pressed="true">Migraine</button>
-      <button class="tracker-option" type="button" data-tracker="selfEnjoy" aria-pressed="false">Self Enjoy</button>
+      <button class="tracker-option" type="button" data-tracker="selfEnjoy" aria-pressed="false">Maintenance</button>
     </div>
     <section class="card" id="calendarCard" aria-label="Monthly migraine tracker">
       <div class="calendar-head">
@@ -161,7 +161,7 @@
       const ACTIVE_TRACKER_KEY = 'migraine-tracker.active-tracker.v1';
       const trackers = {
         migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', storageKey: STORAGE_KEY },
-        selfEnjoy: { title: 'Self Enjoy', unit: 'time', plural: 'times', storageKey: 'self-enjoy-tracker.entries.v1' }
+        selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', storageKey: 'self-enjoy-tracker.entries.v1' }
       };
       const today = new Date();
       let viewYear = today.getFullYear();
