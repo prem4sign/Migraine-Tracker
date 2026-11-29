@@ -37,7 +37,7 @@
     .top-actions { display: flex; gap: 8px; align-items: center; }
     .today-button, .theme-button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 9px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .theme-button { width: 40px; height: 38px; padding: 0; font-size: 16px; }
-    .tracker-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; margin: -10px 0 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 78%, var(--background)); }
+    .tracker-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 5px; margin: -10px 0 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 78%, var(--background)); }
     .tracker-option { border: 0; border-radius: 10px; min-height: 39px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
     .tracker-option[aria-pressed="true"] { color: var(--ink); background: var(--surface); box-shadow: 0 2px 7px rgba(24, 25, 45, .12); }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 30px rgba(38, 39, 67, .045); overflow: hidden; }
@@ -77,6 +77,7 @@
     .field-label { display: block; font-size: 12px; font-weight: 650; margin: 24px 0 8px; }
     .input-wrap { position: relative; }
     .input-wrap input { width: 100%; height: 52px; border: 1px solid var(--line); background: var(--background); border-radius: 13px; outline: 0; padding: 0 54px 0 15px; font-size: 19px; font-weight: 600; color: var(--ink); }
+    .input-wrap.text-entry input { padding-right: 15px; }
     .input-wrap input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(113,88,216,.12); }
     .unit { position: absolute; right: 15px; top: 17px; font-size: 12px; color: var(--muted); }
     .field-help { color: var(--muted); font-size: 11px; margin-top: 8px; }
@@ -121,6 +122,7 @@
     <div class="tracker-switch" role="group" aria-label="Choose tracker">
       <button class="tracker-option" type="button" data-tracker="migraine" aria-pressed="true">Migraine</button>
       <button class="tracker-option" type="button" data-tracker="selfEnjoy" aria-pressed="false">Maintenance</button>
+      <button class="tracker-option" type="button" data-tracker="exercise" aria-pressed="false">Exercise</button>
     </div>
     <section class="card" id="calendarCard" aria-label="Monthly migraine tracker">
       <div class="calendar-head">
@@ -148,8 +150,8 @@
     <form class="dialog" id="doseForm">
       <div class="dialog-top"><div><h3 id="dialogTitle">Log tablets</h3><div class="dialog-date" id="dialogDate"></div></div><button type="button" class="close" id="closeDialog" aria-label="Close">×</button></div>
       <label class="field-label" for="doseInput" id="inputLabel">Number of tablets</label>
-      <div class="input-wrap"><input id="doseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 1 or 0.5"><span class="unit" id="inputUnit">tablets</span></div>
-      <div class="field-help">Enter a whole or decimal number. Leave blank to clear.</div>
+      <div class="input-wrap" id="inputWrap"><input id="doseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 1 or 0.5"><span class="unit" id="inputUnit">tablets</span></div>
+      <div class="field-help" id="fieldHelp">Enter a whole or decimal number. Leave blank to clear.</div>
       <div class="error" id="errorMessage" aria-live="polite"></div>
       <div class="actions"><button class="save" type="submit">Save entry</button><button class="delete" type="button" id="deleteEntry" hidden>Clear</button></div>
     </form>
@@ -160,8 +162,9 @@
       const THEME_KEY = 'migraine-tracker.theme.v1';
       const ACTIVE_TRACKER_KEY = 'migraine-tracker.active-tracker.v1';
       const trackers = {
-        migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', storageKey: STORAGE_KEY },
-        selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', storageKey: 'self-enjoy-tracker.entries.v1' }
+        migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', kind: 'number', storageKey: STORAGE_KEY },
+        selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', kind: 'number', storageKey: 'self-enjoy-tracker.entries.v1' },
+        exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', storageKey: 'exercise-tracker.entries.v1' }
       };
       const today = new Date();
       let viewYear = today.getFullYear();
@@ -187,20 +190,32 @@
       const dateLabel = key => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
       const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
       function totalBetween(start, end) {
-        return Object.entries(entries).reduce((sum, [key, value]) => sum + (key >= start && key < end ? Number(value) : 0), 0);
+        return Object.entries(entries).reduce((sum, [key, value]) => sum + (key >= start && key < end ? (tracker().kind === 'text' ? (String(value).trim() ? 1 : 0) : Number(value)) : 0), 0);
       }
       function updateTrackerLabels() {
         const config = tracker();
+        const isText = config.kind === 'text';
         el('trackerTitle').textContent = config.title;
         el('calendarCard').setAttribute('aria-label', `Monthly ${config.title.toLowerCase()}`);
         el('summary').setAttribute('aria-label', `${config.title} totals`);
-        el('hintText').textContent = `Long press a date to log ${config.plural}`;
-        el('dialogTitle').textContent = `Log ${config.plural}`;
-        el('inputLabel').textContent = `Number of ${config.plural}`;
+        el('hintText').textContent = isText ? 'Long press a date to add an activity' : `Long press a date to log ${config.plural}`;
+        el('dialogTitle').textContent = isText ? 'Add exercise' : `Log ${config.plural}`;
+        el('inputLabel').textContent = isText ? 'Activity' : `Number of ${config.plural}`;
+        el('doseInput').type = isText ? 'text' : 'number';
+        el('doseInput').inputMode = isText ? 'text' : 'decimal';
+        el('doseInput').placeholder = isText ? 'e.g. Swim, Run, Gym' : 'e.g. 1 or 0.5';
+        if (isText) el('doseInput').maxLength = 80;
+        else el('doseInput').removeAttribute('maxlength');
+        el('doseInput').removeAttribute('min');
+        el('doseInput').removeAttribute('step');
+        if (!isText) { el('doseInput').min = '0'; el('doseInput').step = 'any'; }
         el('inputUnit').textContent = config.plural;
+        el('inputUnit').hidden = isText;
+        el('inputWrap').classList.toggle('text-entry', isText);
+        el('fieldHelp').textContent = isText ? 'Add an activity for this date. Leave blank to clear.' : 'Enter a whole or decimal number. Leave blank to clear.';
         for (const period of ['week', 'month', 'year']) {
-          el(`${period}Label`).textContent = `${config.plural[0].toUpperCase()}${config.plural.slice(1)} this ${period}`;
-          el(`${period}Value`).innerHTML = `0 <small>${config.plural}</small>`;
+          el(`${period}Label`).textContent = isText ? `Days exercised this ${period}` : `${config.plural[0].toUpperCase()}${config.plural.slice(1)} this ${period}`;
+          el(`${period}Value`).innerHTML = `0 <small>${isText ? 'days' : config.plural}</small>`;
         }
         document.querySelectorAll('.tracker-option').forEach(button => {
           button.setAttribute('aria-pressed', String(button.dataset.tracker === activeTracker));
@@ -221,10 +236,12 @@
           const button = document.createElement('button');
           button.type = 'button'; button.className = 'day' + (currentMonth ? '' : ' outside');
           button.setAttribute('role', 'gridcell');
-          button.setAttribute('aria-label', `${dateLabel(key)}${entries[key] != null ? `, ${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}` : ''}. Long press to enter.`);
+          const hasEntry = entries[key] != null && String(entries[key]).trim() !== '';
+          const entryDescription = hasEntry ? (tracker().kind === 'text' ? `, ${entries[key]}` : `, ${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`) : '';
+          button.setAttribute('aria-label', `${dateLabel(key)}${entryDescription}. Long press to enter.`);
           if (key === dateKey(today.getFullYear(), today.getMonth(), today.getDate())) button.classList.add('today');
           const num = document.createElement('span'); num.className = 'day-number'; num.textContent = date.getDate(); button.append(num);
-          if (entries[key] != null) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = `${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`; button.append(dose); }
+          if (hasEntry) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = tracker().kind === 'text' ? entries[key] : `${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`; button.append(dose); }
           let timer, longPressed = false;
           const start = event => { if (event.type === 'touchstart') event.preventDefault(); longPressed = false; timer = setTimeout(() => { longPressed = true; openDialog(key); }, 480); };
           const cancel = () => { clearTimeout(timer); };
@@ -243,15 +260,16 @@
         const nextMonthStart = dateKey(now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear(), (now.getMonth() + 1) % 12, 1);
         const yearStart = `${now.getFullYear()}-01-01`;
         const nextYearStart = `${now.getFullYear() + 1}-01-01`;
-        el('weekValue').innerHTML = `${fmt.format(totalBetween(dateKey(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()), dateKey(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate())))} <small>${tracker().plural}</small>`;
-        el('monthValue').innerHTML = `${fmt.format(totalBetween(monthStart, nextMonthStart))} <small>${tracker().plural}</small>`;
-        el('yearValue').innerHTML = `${fmt.format(totalBetween(yearStart, nextYearStart))} <small>${tracker().plural}</small>`;
+        const countUnit = tracker().kind === 'text' ? 'days' : tracker().plural;
+        el('weekValue').innerHTML = `${fmt.format(totalBetween(dateKey(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()), dateKey(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate())))} <small>${countUnit}</small>`;
+        el('monthValue').innerHTML = `${fmt.format(totalBetween(monthStart, nextMonthStart))} <small>${countUnit}</small>`;
+        el('yearValue').innerHTML = `${fmt.format(totalBetween(yearStart, nextYearStart))} <small>${countUnit}</small>`;
       }
       function openDialog(key) {
         selectedDate = key;
         el('dialogDate').textContent = dateLabel(key);
         el('doseInput').value = entries[key] ?? '';
-        el('deleteEntry').hidden = entries[key] == null;
+        el('deleteEntry').hidden = entries[key] == null || String(entries[key]).trim() === '';
         el('errorMessage').textContent = '';
         el('overlay').classList.add('open');
         setTimeout(() => { el('doseInput').focus(); el('doseInput').select(); }, 30);
@@ -262,8 +280,8 @@
         event.preventDefault();
         const raw = el('doseInput').value.trim();
         if (raw === '') { delete entries[selectedDate]; persist(); closeDialog(); return; }
-        const value = Number(raw);
-        if (!Number.isFinite(value) || value < 0) { el('errorMessage').textContent = 'Enter a valid number of 0 or more.'; return; }
+        const value = tracker().kind === 'text' ? raw : Number(raw);
+        if (tracker().kind === 'number' && (!Number.isFinite(value) || value < 0)) { el('errorMessage').textContent = 'Enter a valid number of 0 or more.'; return; }
         entries[selectedDate] = value; persist(); closeDialog();
       });
       el('deleteEntry').addEventListener('click', () => { delete entries[selectedDate]; persist(); closeDialog(); });
