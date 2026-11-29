@@ -44,17 +44,17 @@
     .month-controls button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; cursor: pointer; font-size: 17px; }
     .month-controls button:hover, .today-button:hover, .theme-button:hover { background: color-mix(in srgb, var(--purple-light) 65%, var(--surface)); border-color: var(--purple); }
     .calendar { padding: 0 20px 22px; }
-    .weekdays, .days { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .weekdays { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
     .weekday { text-align: center; color: #a1a4b2; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
     .days { padding-top: 8px; gap: 3px; }
-    .day { position: relative; border: 0; background: transparent; border-radius: 15px; min-height: 76px; padding: 10px 5px 7px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background .15s, transform .15s; }
+    .day { position: relative; min-width: 0; width: 100%; border: 0; background: transparent; border-radius: 15px; min-height: 76px; padding: 10px 5px 7px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background .15s, transform .15s; }
     .day:hover { background: color-mix(in srgb, var(--purple-light) 48%, var(--surface)); }
     .day:active { transform: scale(.96); }
     .day.outside { color: #c4c6d0; }
     .day.today .day-number { background: var(--purple); color: white; }
     .day-number { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; font-size: 16px; font-weight: 650; }
-    .dose { font-size: 10px; color: var(--purple); background: var(--purple-light); border-radius: 7px; padding: 3px 6px; font-weight: 700; white-space: nowrap; }
+    .dose { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: var(--purple); background: var(--purple-light); border-radius: 7px; padding: 3px 6px; font-weight: 700; white-space: nowrap; }
     .day.outside .dose { opacity: .65; }
     .hint { padding: 0 26px 21px; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
     .hint span { color: var(--purple); }
@@ -91,9 +91,9 @@
       .calendar-head h2 { font-size: 21px; }
       .calendar { padding: 0 8px 14px; }
       .days { gap: 1px; }
-      .day { min-height: 66px; border-radius: 11px; padding-top: 7px; gap: 3px; }
+      .day { min-height: 66px; border-radius: 11px; padding: 7px 1px 5px; gap: 3px; }
       .day-number { width: 30px; height: 30px; font-size: 15px; }
-      .dose { font-size: 9px; padding: 2px 4px; }
+      .dose { font-size: 8px; padding: 2px; }
       .hint { padding: 0 17px 17px; font-size: 11px; }
       .summary { grid-template-columns: 1fr; gap: 9px; margin-top: 11px; }
       .stat { padding: 13px 15px; display: flex; justify-content: space-between; align-items: center; }
