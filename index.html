@@ -37,6 +37,9 @@
     .top-actions { display: flex; gap: 8px; align-items: center; }
     .today-button, .theme-button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 9px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .theme-button { width: 40px; height: 38px; padding: 0; font-size: 16px; }
+    .tracker-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; margin: -10px 0 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 78%, var(--background)); }
+    .tracker-option { border: 0; border-radius: 10px; min-height: 39px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+    .tracker-option[aria-pressed="true"] { color: var(--ink); background: var(--surface); box-shadow: 0 2px 7px rgba(24, 25, 45, .12); }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 30px rgba(38, 39, 67, .045); overflow: hidden; }
     .calendar-head { padding: 25px 26px 20px; display: flex; justify-content: space-between; align-items: center; }
     .calendar-head h2 { margin: 0; font-size: 23px; letter-spacing: -.04em; }
@@ -57,7 +60,7 @@
     .dose { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: var(--purple); background: var(--purple-light); border-radius: 7px; padding: 3px 6px; font-weight: 700; white-space: nowrap; }
     .day.outside .dose { opacity: .65; }
     .hint { padding: 0 26px 21px; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
-    .hint span { color: var(--purple); }
+    .hint .dot { color: var(--purple); }
     .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: 16px; }
     .stat { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 5px 20px rgba(38,39,67,.025); border-radius: 17px; padding: 17px 19px; }
     .stat-label { color: var(--muted); font-size: 12px; }
@@ -87,6 +90,7 @@
     @media (max-width: 520px) {
       .app { width: min(100% - 20px, 760px); padding-top: 20px; }
       .topline { margin-bottom: 18px; }
+      .tracker-switch { margin-top: -4px; margin-bottom: 12px; }
       .calendar-head { padding: 20px 17px 16px; }
       .calendar-head h2 { font-size: 21px; }
       .calendar { padding: 0 8px 14px; }
@@ -107,14 +111,18 @@
     <header class="topline">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">✳</div>
-        <div><h1>Migraine Tracker</h1><p>A gentle record, one day at a time</p></div>
+        <div><h1 id="trackerTitle">Migraine Tracker</h1><p>A gentle record, one day at a time</p></div>
       </div>
       <div class="top-actions">
         <button class="theme-button" id="themeButton" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">☾</button>
         <button class="today-button" id="todayButton">Today</button>
       </div>
     </header>
-    <section class="card" aria-label="Monthly tablet tracker">
+    <div class="tracker-switch" role="group" aria-label="Choose tracker">
+      <button class="tracker-option" type="button" data-tracker="migraine" aria-pressed="true">Migraine</button>
+      <button class="tracker-option" type="button" data-tracker="selfEnjoy" aria-pressed="false">Self Enjoy</button>
+    </div>
+    <section class="card" id="calendarCard" aria-label="Monthly migraine tracker">
       <div class="calendar-head">
         <h2 id="monthTitle"></h2>
         <div class="month-controls" aria-label="Change month">
@@ -128,19 +136,19 @@
         </div>
         <div class="days" id="days" role="grid" aria-label="Calendar days"></div>
       </div>
-      <div class="hint"><span>●</span> Long press a date to log tablets</div>
+      <div class="hint"><span class="dot">●</span> <span id="hintText">Long press a date to log tablets</span></div>
     </section>
-    <section class="summary" aria-label="Tablet totals">
-      <div class="stat"><div class="stat-label">Tablets this week</div><div class="stat-value" id="weekValue">0 <small>tablets</small></div></div>
-      <div class="stat"><div class="stat-label">Tablets this month</div><div class="stat-value" id="monthValue">0 <small>tablets</small></div></div>
-      <div class="stat"><div class="stat-label">Tablets this year</div><div class="stat-value" id="yearValue">0 <small>tablets</small></div></div>
+    <section class="summary" id="summary" aria-label="Migraine totals">
+      <div class="stat"><div class="stat-label" id="weekLabel">Tablets this week</div><div class="stat-value" id="weekValue">0 <small>tablets</small></div></div>
+      <div class="stat"><div class="stat-label" id="monthLabel">Tablets this month</div><div class="stat-value" id="monthValue">0 <small>tablets</small></div></div>
+      <div class="stat"><div class="stat-label" id="yearLabel">Tablets this year</div><div class="stat-value" id="yearValue">0 <small>tablets</small></div></div>
     </section>
   </main>
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
     <form class="dialog" id="doseForm">
       <div class="dialog-top"><div><h3 id="dialogTitle">Log tablets</h3><div class="dialog-date" id="dialogDate"></div></div><button type="button" class="close" id="closeDialog" aria-label="Close">×</button></div>
-      <label class="field-label" for="doseInput">Number of tablets</label>
-      <div class="input-wrap"><input id="doseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 1 or 0.5"><span class="unit">tablets</span></div>
+      <label class="field-label" for="doseInput" id="inputLabel">Number of tablets</label>
+      <div class="input-wrap"><input id="doseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 1 or 0.5"><span class="unit" id="inputUnit">tablets</span></div>
       <div class="field-help">Enter a whole or decimal number. Leave blank to clear.</div>
       <div class="error" id="errorMessage" aria-live="polite"></div>
       <div class="actions"><button class="save" type="submit">Save entry</button><button class="delete" type="button" id="deleteEntry" hidden>Clear</button></div>
@@ -150,13 +158,24 @@
     (() => {
       const STORAGE_KEY = 'migraine-tracker.entries.v1';
       const THEME_KEY = 'migraine-tracker.theme.v1';
+      const ACTIVE_TRACKER_KEY = 'migraine-tracker.active-tracker.v1';
+      const trackers = {
+        migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', storageKey: STORAGE_KEY },
+        selfEnjoy: { title: 'Self Enjoy', unit: 'time', plural: 'times', storageKey: 'self-enjoy-tracker.entries.v1' }
+      };
       const today = new Date();
       let viewYear = today.getFullYear();
       let viewMonth = today.getMonth();
       let selectedDate = null;
-      let entries = {};
-      try { entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch { entries = {}; }
+      let activeTracker = 'migraine';
+      try { if (localStorage.getItem(ACTIVE_TRACKER_KEY) === 'selfEnjoy') activeTracker = 'selfEnjoy'; } catch { /* Use the default tracker. */ }
+      function loadEntries(trackerId) {
+        try { return JSON.parse(localStorage.getItem(trackers[trackerId].storageKey) || '{}') || {}; }
+        catch { return {}; }
+      }
+      let entries = loadEntries(activeTracker);
       const el = id => document.getElementById(id);
+      const tracker = () => trackers[activeTracker];
       function setTheme(theme) {
         const isDark = theme === 'dark';
         document.body.classList.toggle('dark', isDark);
@@ -170,7 +189,25 @@
       function totalBetween(start, end) {
         return Object.entries(entries).reduce((sum, [key, value]) => sum + (key >= start && key < end ? Number(value) : 0), 0);
       }
+      function updateTrackerLabels() {
+        const config = tracker();
+        el('trackerTitle').textContent = config.title;
+        el('calendarCard').setAttribute('aria-label', `Monthly ${config.title.toLowerCase()}`);
+        el('summary').setAttribute('aria-label', `${config.title} totals`);
+        el('hintText').textContent = `Long press a date to log ${config.plural}`;
+        el('dialogTitle').textContent = `Log ${config.plural}`;
+        el('inputLabel').textContent = `Number of ${config.plural}`;
+        el('inputUnit').textContent = config.plural;
+        for (const period of ['week', 'month', 'year']) {
+          el(`${period}Label`).textContent = `${config.plural[0].toUpperCase()}${config.plural.slice(1)} this ${period}`;
+          el(`${period}Value`).innerHTML = `0 <small>${config.plural}</small>`;
+        }
+        document.querySelectorAll('.tracker-option').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.tracker === activeTracker));
+        });
+      }
       function render() {
+        updateTrackerLabels();
         el('monthTitle').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
         const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
         const count = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -184,10 +221,10 @@
           const button = document.createElement('button');
           button.type = 'button'; button.className = 'day' + (currentMonth ? '' : ' outside');
           button.setAttribute('role', 'gridcell');
-          button.setAttribute('aria-label', `${dateLabel(key)}${entries[key] != null ? `, ${fmt.format(entries[key])} tablets` : ''}. Long press to enter.`);
+          button.setAttribute('aria-label', `${dateLabel(key)}${entries[key] != null ? `, ${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}` : ''}. Long press to enter.`);
           if (key === dateKey(today.getFullYear(), today.getMonth(), today.getDate())) button.classList.add('today');
           const num = document.createElement('span'); num.className = 'day-number'; num.textContent = date.getDate(); button.append(num);
-          if (entries[key] != null) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = `${fmt.format(entries[key])} tab${entries[key] === 1 ? '' : 's'}`; button.append(dose); }
+          if (entries[key] != null) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = `${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`; button.append(dose); }
           let timer, longPressed = false;
           const start = event => { if (event.type === 'touchstart') event.preventDefault(); longPressed = false; timer = setTimeout(() => { longPressed = true; openDialog(key); }, 480); };
           const cancel = () => { clearTimeout(timer); };
@@ -206,9 +243,9 @@
         const nextMonthStart = dateKey(now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear(), (now.getMonth() + 1) % 12, 1);
         const yearStart = `${now.getFullYear()}-01-01`;
         const nextYearStart = `${now.getFullYear() + 1}-01-01`;
-        el('weekValue').innerHTML = `${fmt.format(totalBetween(dateKey(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()), dateKey(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate())))} <small>tablets</small>`;
-        el('monthValue').innerHTML = `${fmt.format(totalBetween(monthStart, nextMonthStart))} <small>tablets</small>`;
-        el('yearValue').innerHTML = `${fmt.format(totalBetween(yearStart, nextYearStart))} <small>tablets</small>`;
+        el('weekValue').innerHTML = `${fmt.format(totalBetween(dateKey(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate()), dateKey(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate())))} <small>${tracker().plural}</small>`;
+        el('monthValue').innerHTML = `${fmt.format(totalBetween(monthStart, nextMonthStart))} <small>${tracker().plural}</small>`;
+        el('yearValue').innerHTML = `${fmt.format(totalBetween(yearStart, nextYearStart))} <small>${tracker().plural}</small>`;
       }
       function openDialog(key) {
         selectedDate = key;
@@ -220,7 +257,7 @@
         setTimeout(() => { el('doseInput').focus(); el('doseInput').select(); }, 30);
       }
       function closeDialog() { el('overlay').classList.remove('open'); selectedDate = null; }
-      function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); render(); }
+      function persist() { localStorage.setItem(tracker().storageKey, JSON.stringify(entries)); render(); }
       el('doseForm').addEventListener('submit', event => {
         event.preventDefault();
         const raw = el('doseInput').value.trim();
@@ -236,6 +273,14 @@
       el('prevMonth').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render(); });
       el('nextMonth').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render(); });
       el('todayButton').addEventListener('click', () => { viewYear = today.getFullYear(); viewMonth = today.getMonth(); render(); });
+      document.querySelectorAll('.tracker-option').forEach(button => button.addEventListener('click', () => {
+        const trackerId = button.dataset.tracker;
+        if (trackerId === activeTracker) return;
+        activeTracker = trackerId;
+        entries = loadEntries(activeTracker);
+        try { localStorage.setItem(ACTIVE_TRACKER_KEY, activeTracker); } catch { /* Switching still works for this visit. */ }
+        render();
+      }));
       el('themeButton').addEventListener('click', () => {
         const theme = document.body.classList.contains('dark') ? 'light' : 'dark';
         setTheme(theme);
