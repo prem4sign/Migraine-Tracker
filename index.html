@@ -152,8 +152,9 @@
       </div>
       <div class="hint"><span class="dot">●</span> <span id="hintText">Long press a date to log tablets</span></div>
       <div class="week-legend" aria-label="Weekly totals legend">
-        <span class="legend-item"><span class="legend-swatch good"></span><span id="goodRule">Within limit</span></span>
-        <span class="legend-item"><span class="legend-swatch bad"></span><span id="badRule">Over limit</span></span>
+        <span id="weekScope">Current and previous weeks:</span>
+        <span class="legend-item"><span class="legend-swatch good"></span><span id="goodRule">Green: within limit</span></span>
+        <span class="legend-item"><span class="legend-swatch bad"></span><span id="badRule">Red: over limit</span></span>
       </div>
     </section>
     <section class="summary" id="summary" aria-label="Migraine totals">
@@ -180,7 +181,7 @@
       const trackers = {
         migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', kind: 'number', limit: 1, storageKey: STORAGE_KEY },
         selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', kind: 'number', limit: 2, storageKey: 'self-enjoy-tracker.entries.v1' },
-        exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', limit: 3, storageKey: 'exercise-tracker.entries.v1' }
+        exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', limit: 3, invertThreshold: true, storageKey: 'exercise-tracker.entries.v1' }
       };
       const today = new Date();
       let viewYear = today.getFullYear();
@@ -216,8 +217,10 @@
         el('summary').setAttribute('aria-label', `${config.title} totals`);
         el('hintText').textContent = isText ? 'Long press a date to add an activity' : `Long press a date to log ${config.plural}`;
         const unit = isText ? 'days' : config.plural;
-        el('goodRule').textContent = `Good: ≤${config.limit} ${unit}/week`;
-        el('badRule').textContent = `Over: >${config.limit} ${unit}/week`;
+        const greenRule = config.invertThreshold ? `>${config.limit} ${unit}/week` : `≤${config.limit} ${unit}/week`;
+        const redRule = config.invertThreshold ? `≤${config.limit} ${unit}/week` : `>${config.limit} ${unit}/week`;
+        el('goodRule').textContent = `Green: ${greenRule}`;
+        el('badRule').textContent = `Red: ${redRule}`;
         el('dialogTitle').textContent = isText ? 'Add exercise' : `Log ${config.plural}`;
         el('inputLabel').textContent = isText ? 'Activity' : `Number of ${config.plural}`;
         el('doseInput').type = isText ? 'text' : 'number';
@@ -246,11 +249,16 @@
         const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
         const count = new Date(viewYear, viewMonth + 1, 0).getDate();
         const cellCount = Math.ceil((firstWeekday + count) / 7) * 7;
+        const currentWeekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+        const currentWeekKey = dateKey(currentWeekStart.getFullYear(), currentWeekStart.getMonth(), currentWeekStart.getDate());
         const days = el('days'); days.replaceChildren();
         for (let weekIndex = 0; weekIndex < cellCount / 7; weekIndex++) {
           const weekRow = document.createElement('div');
           weekRow.className = 'week-row';
           weekRow.setAttribute('role', 'row');
+          const weekStartDate = new Date(viewYear, viewMonth, weekIndex * 7 - firstWeekday + 1);
+          const weekStartKey = dateKey(weekStartDate.getFullYear(), weekStartDate.getMonth(), weekStartDate.getDate());
+          const isCurrentOrPreviousWeek = weekStartKey <= currentWeekKey;
           let weekTotal = 0;
           for (let column = 0; column < 7; column++) {
             const date = new Date(viewYear, viewMonth, weekIndex * 7 + column - firstWeekday + 1);
@@ -258,9 +266,11 @@
             const value = entries[key];
             if (value != null && String(value).trim() !== '') weekTotal += tracker().kind === 'text' ? 1 : Number(value);
           }
-          const isBadWeek = weekTotal > tracker().limit;
-          weekRow.classList.add(isBadWeek ? 'bad' : 'good');
-          weekRow.setAttribute('aria-label', `${isBadWeek ? 'Over limit' : 'Within limit'} week: ${fmt.format(weekTotal)} ${tracker().kind === 'text' ? 'days exercised' : tracker().plural}; limit ${tracker().limit}`);
+          if (isCurrentOrPreviousWeek) {
+            const isGoodWeek = tracker().invertThreshold ? weekTotal > tracker().limit : weekTotal <= tracker().limit;
+            weekRow.classList.add(isGoodWeek ? 'good' : 'bad');
+            weekRow.setAttribute('aria-label', `${isGoodWeek ? 'Green' : 'Red'} week: ${fmt.format(weekTotal)} ${tracker().kind === 'text' ? 'days exercised' : tracker().plural}; limit ${tracker().limit}`);
+          }
           for (let column = 0; column < 7; column++) {
             const date = new Date(viewYear, viewMonth, weekIndex * 7 + column - firstWeekday + 1);
             const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
