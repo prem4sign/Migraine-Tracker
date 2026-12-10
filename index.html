@@ -16,6 +16,8 @@
       --coral: #f18979;
       --surface: #fff;
       --background: #f6f7fb;
+      --week-good: #e9f7ed;
+      --week-bad: #ffeded;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     body.dark {
@@ -23,6 +25,7 @@
       --ink: #eef0fb; --muted: #a3a8bd; --line: #33364a;
       --purple: #aa98ff; --purple-light: #302b4a; --coral: #f6a092;
       --surface: #222537; --background: #171925;
+      --week-good: #203a30; --week-bad: #482a33;
     }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: var(--background); color: var(--ink); }
@@ -47,10 +50,13 @@
     .month-controls button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; cursor: pointer; font-size: 17px; }
     .month-controls button:hover, .today-button:hover, .theme-button:hover { background: color-mix(in srgb, var(--purple-light) 65%, var(--surface)); border-color: var(--purple); }
     .calendar { padding: 0 20px 22px; }
-    .weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .weekdays { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
     .weekday { text-align: center; color: #a1a4b2; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
-    .days { padding-top: 8px; gap: 3px; }
+    .days { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 8px; gap: 4px; }
+    .week-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 14px; }
+    .week-row.good { background: var(--week-good); }
+    .week-row.bad { background: var(--week-bad); }
     .day { position: relative; min-width: 0; width: 100%; border: 0; background: transparent; border-radius: 15px; min-height: 76px; padding: 10px 5px 7px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background .15s, transform .15s; }
     .day:hover { background: color-mix(in srgb, var(--purple-light) 48%, var(--surface)); }
     .day:active { transform: scale(.96); }
@@ -61,6 +67,11 @@
     .day.outside .dose { opacity: .65; }
     .hint { padding: 0 26px 21px; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
     .hint .dot { color: var(--purple); }
+    .week-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0 26px 20px; color: var(--muted); font-size: 11px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 3px; }
+    .legend-swatch.good { background: var(--week-good); border: 1px solid #8ec99f; }
+    .legend-swatch.bad { background: var(--week-bad); border: 1px solid #e79b9f; }
     .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: 16px; }
     .stat { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 5px 20px rgba(38,39,67,.025); border-radius: 17px; padding: 17px 19px; }
     .stat-label { color: var(--muted); font-size: 12px; }
@@ -95,11 +106,12 @@
       .calendar-head { padding: 20px 17px 16px; }
       .calendar-head h2 { font-size: 21px; }
       .calendar { padding: 0 8px 14px; }
-      .days { gap: 1px; }
+      .days { gap: 2px; }
       .day { min-height: 66px; border-radius: 11px; padding: 7px 1px 5px; gap: 3px; }
       .day-number { width: 30px; height: 30px; font-size: 15px; }
       .dose { font-size: 8px; padding: 2px; }
       .hint { padding: 0 17px 17px; font-size: 11px; }
+      .week-legend { padding: 0 17px 16px; }
       .summary { grid-template-columns: 1fr; gap: 9px; margin-top: 11px; }
       .stat { padding: 13px 15px; display: flex; justify-content: space-between; align-items: center; }
       .stat-value { font-size: 19px; margin-top: 0; }
@@ -139,6 +151,10 @@
         <div class="days" id="days" role="grid" aria-label="Calendar days"></div>
       </div>
       <div class="hint"><span class="dot">●</span> <span id="hintText">Long press a date to log tablets</span></div>
+      <div class="week-legend" aria-label="Weekly totals legend">
+        <span class="legend-item"><span class="legend-swatch good"></span><span id="goodRule">Within limit</span></span>
+        <span class="legend-item"><span class="legend-swatch bad"></span><span id="badRule">Over limit</span></span>
+      </div>
     </section>
     <section class="summary" id="summary" aria-label="Migraine totals">
       <div class="stat"><div class="stat-label" id="weekLabel">Tablets this week</div><div class="stat-value" id="weekValue">0 <small>tablets</small></div></div>
@@ -162,9 +178,9 @@
       const THEME_KEY = 'migraine-tracker.theme.v1';
       const ACTIVE_TRACKER_KEY = 'migraine-tracker.active-tracker.v1';
       const trackers = {
-        migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', kind: 'number', storageKey: STORAGE_KEY },
-        selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', kind: 'number', storageKey: 'self-enjoy-tracker.entries.v1' },
-        exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', storageKey: 'exercise-tracker.entries.v1' }
+        migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', kind: 'number', limit: 1, storageKey: STORAGE_KEY },
+        selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', kind: 'number', limit: 2, storageKey: 'self-enjoy-tracker.entries.v1' },
+        exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', limit: 3, storageKey: 'exercise-tracker.entries.v1' }
       };
       const today = new Date();
       let viewYear = today.getFullYear();
@@ -199,6 +215,9 @@
         el('calendarCard').setAttribute('aria-label', `Monthly ${config.title.toLowerCase()}`);
         el('summary').setAttribute('aria-label', `${config.title} totals`);
         el('hintText').textContent = isText ? 'Long press a date to add an activity' : `Long press a date to log ${config.plural}`;
+        const unit = isText ? 'days' : config.plural;
+        el('goodRule').textContent = `Good: ≤${config.limit} ${unit}/week`;
+        el('badRule').textContent = `Over: >${config.limit} ${unit}/week`;
         el('dialogTitle').textContent = isText ? 'Add exercise' : `Log ${config.plural}`;
         el('inputLabel').textContent = isText ? 'Activity' : `Number of ${config.plural}`;
         el('doseInput').type = isText ? 'text' : 'number';
@@ -228,30 +247,45 @@
         const count = new Date(viewYear, viewMonth + 1, 0).getDate();
         const cellCount = Math.ceil((firstWeekday + count) / 7) * 7;
         const days = el('days'); days.replaceChildren();
-        for (let i = 0; i < cellCount; i++) {
-          const dayNum = i - firstWeekday + 1;
-          const date = new Date(viewYear, viewMonth, dayNum);
-          const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
-          const currentMonth = date.getMonth() === viewMonth;
-          const button = document.createElement('button');
-          button.type = 'button'; button.className = 'day' + (currentMonth ? '' : ' outside');
-          button.setAttribute('role', 'gridcell');
-          const hasEntry = entries[key] != null && String(entries[key]).trim() !== '';
-          const entryDescription = hasEntry ? (tracker().kind === 'text' ? `, ${entries[key]}` : `, ${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`) : '';
-          button.setAttribute('aria-label', `${dateLabel(key)}${entryDescription}. Long press to enter.`);
-          if (key === dateKey(today.getFullYear(), today.getMonth(), today.getDate())) button.classList.add('today');
-          const num = document.createElement('span'); num.className = 'day-number'; num.textContent = date.getDate(); button.append(num);
-          if (hasEntry) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = tracker().kind === 'text' ? entries[key] : `${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`; button.append(dose); }
-          let timer, longPressed = false;
-          const start = event => { if (event.type === 'touchstart') event.preventDefault(); longPressed = false; timer = setTimeout(() => { longPressed = true; openDialog(key); }, 480); };
-          const cancel = () => { clearTimeout(timer); };
-          button.addEventListener('pointerdown', start);
-          button.addEventListener('pointerup', cancel);
-          button.addEventListener('pointerleave', cancel);
-          button.addEventListener('pointercancel', cancel);
-          button.addEventListener('contextmenu', event => event.preventDefault());
-          button.addEventListener('click', event => { if (longPressed) { event.preventDefault(); longPressed = false; } });
-          days.append(button);
+        for (let weekIndex = 0; weekIndex < cellCount / 7; weekIndex++) {
+          const weekRow = document.createElement('div');
+          weekRow.className = 'week-row';
+          weekRow.setAttribute('role', 'row');
+          let weekTotal = 0;
+          for (let column = 0; column < 7; column++) {
+            const date = new Date(viewYear, viewMonth, weekIndex * 7 + column - firstWeekday + 1);
+            const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
+            const value = entries[key];
+            if (value != null && String(value).trim() !== '') weekTotal += tracker().kind === 'text' ? 1 : Number(value);
+          }
+          const isBadWeek = weekTotal > tracker().limit;
+          weekRow.classList.add(isBadWeek ? 'bad' : 'good');
+          weekRow.setAttribute('aria-label', `${isBadWeek ? 'Over limit' : 'Within limit'} week: ${fmt.format(weekTotal)} ${tracker().kind === 'text' ? 'days exercised' : tracker().plural}; limit ${tracker().limit}`);
+          for (let column = 0; column < 7; column++) {
+            const date = new Date(viewYear, viewMonth, weekIndex * 7 + column - firstWeekday + 1);
+            const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
+            const currentMonth = date.getMonth() === viewMonth;
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'day' + (currentMonth ? '' : ' outside');
+            button.setAttribute('role', 'gridcell');
+            const hasEntry = entries[key] != null && String(entries[key]).trim() !== '';
+            const entryDescription = hasEntry ? (tracker().kind === 'text' ? `, ${entries[key]}` : `, ${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`) : '';
+            button.setAttribute('aria-label', `${dateLabel(key)}${entryDescription}. Long press to enter.`);
+            if (key === dateKey(today.getFullYear(), today.getMonth(), today.getDate())) button.classList.add('today');
+            const num = document.createElement('span'); num.className = 'day-number'; num.textContent = date.getDate(); button.append(num);
+            if (hasEntry) { const dose = document.createElement('span'); dose.className = 'dose'; dose.textContent = tracker().kind === 'text' ? entries[key] : `${fmt.format(entries[key])} ${entries[key] === 1 ? tracker().unit : tracker().plural}`; button.append(dose); }
+            let timer, longPressed = false;
+            const start = event => { if (event.type === 'touchstart') event.preventDefault(); longPressed = false; timer = setTimeout(() => { longPressed = true; openDialog(key); }, 480); };
+            const cancel = () => { clearTimeout(timer); };
+            button.addEventListener('pointerdown', start);
+            button.addEventListener('pointerup', cancel);
+            button.addEventListener('pointerleave', cancel);
+            button.addEventListener('pointercancel', cancel);
+            button.addEventListener('contextmenu', event => event.preventDefault());
+            button.addEventListener('click', event => { if (longPressed) { event.preventDefault(); longPressed = false; } });
+            weekRow.append(button);
+          }
+          days.append(weekRow);
         }
         const now = new Date();
         const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
