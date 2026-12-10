@@ -49,6 +49,7 @@
     .calendar-head h2 { margin: 0; font-size: 23px; letter-spacing: -.04em; }
     .month-controls { display: flex; align-items: center; gap: 8px; }
     .month-controls button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; cursor: pointer; font-size: 17px; }
+    .month-controls button:disabled { opacity: .38; cursor: not-allowed; }
     .month-controls button:hover, .today-button:hover, .theme-button:hover { background: color-mix(in srgb, var(--purple-light) 65%, var(--surface)); border-color: var(--purple); }
     .calendar { padding: 0 20px 22px; }
     .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -184,6 +185,8 @@
         exercise: { title: 'Exercise', unit: 'activity', plural: 'activities', kind: 'text', limit: 3, invertThreshold: true, storageKey: 'exercise-tracker.entries.v1' }
       };
       const today = new Date();
+      const MIN_YEAR = 2026;
+      const MIN_MONTH = 10;
       let viewYear = today.getFullYear();
       let viewMonth = today.getMonth();
       let selectedDate = null;
@@ -244,6 +247,7 @@
       }
       function render() {
         updateTrackerLabels();
+        el('prevMonth').disabled = viewYear === MIN_YEAR && viewMonth === MIN_MONTH;
         el('monthTitle').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
         const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
         const count = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -331,7 +335,10 @@
       el('closeDialog').addEventListener('click', closeDialog);
       el('overlay').addEventListener('click', event => { if (event.target === el('overlay')) closeDialog(); });
       document.addEventListener('keydown', event => { if (event.key === 'Escape' && el('overlay').classList.contains('open')) closeDialog(); });
-      el('prevMonth').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render(); });
+      el('prevMonth').addEventListener('click', () => {
+        if (viewYear === MIN_YEAR && viewMonth === MIN_MONTH) return;
+        viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render();
+      });
       el('nextMonth').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render(); });
       el('todayButton').addEventListener('click', () => { viewYear = today.getFullYear(); viewMonth = today.getMonth(); render(); });
       document.querySelectorAll('.tracker-option').forEach(button => button.addEventListener('click', () => {
