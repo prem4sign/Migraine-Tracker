@@ -132,8 +132,8 @@
       </div>
     </header>
     <div class="tracker-switch" role="group" aria-label="Choose tracker">
-      <button class="tracker-option" type="button" data-tracker="exercise" aria-pressed="false">Exercise 🏃</button>
-      <button class="tracker-option" type="button" data-tracker="migraine" aria-pressed="true">Migraine 🤕</button>
+      <button class="tracker-option" type="button" data-tracker="exercise" aria-pressed="true">Exercise 🏃</button>
+      <button class="tracker-option" type="button" data-tracker="migraine" aria-pressed="false">Migraine 🤕</button>
       <button class="tracker-option" type="button" data-tracker="selfEnjoy" aria-pressed="false">Maintenance 🌿</button>
     </div>
     <section class="card" id="calendarCard" aria-label="Monthly migraine tracker">
@@ -177,7 +177,6 @@
     (() => {
       const STORAGE_KEY = 'migraine-tracker.entries.v1';
       const THEME_KEY = 'migraine-tracker.theme.v1';
-      const ACTIVE_TRACKER_KEY = 'migraine-tracker.active-tracker.v1';
       const trackers = {
         migraine: { title: 'Migraine Tracker', unit: 'tablet', plural: 'tablets', kind: 'number', limit: 1, storageKey: STORAGE_KEY },
         selfEnjoy: { title: 'Maintenance', unit: 'time', plural: 'times', kind: 'number', limit: 2, storageKey: 'self-enjoy-tracker.entries.v1' },
@@ -187,8 +186,7 @@
       let viewYear = today.getFullYear();
       let viewMonth = today.getMonth();
       let selectedDate = null;
-      let activeTracker = 'migraine';
-      try { if (localStorage.getItem(ACTIVE_TRACKER_KEY) === 'selfEnjoy') activeTracker = 'selfEnjoy'; } catch { /* Use the default tracker. */ }
+      let activeTracker = 'exercise';
       function loadEntries(trackerId) {
         try { return JSON.parse(localStorage.getItem(trackers[trackerId].storageKey) || '{}') || {}; }
         catch { return {}; }
@@ -340,7 +338,6 @@
         if (trackerId === activeTracker) return;
         activeTracker = trackerId;
         entries = loadEntries(activeTracker);
-        try { localStorage.setItem(ACTIVE_TRACKER_KEY, activeTracker); } catch { /* Switching still works for this visit. */ }
         render();
       }));
       el('themeButton').addEventListener('click', () => {
